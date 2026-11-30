@@ -5,7 +5,8 @@
 #include <string>
 using namespace std;
 
-ghkhkjhjkh
+iidsjfiosdjfpods
+
 class Object
 {
 private:
