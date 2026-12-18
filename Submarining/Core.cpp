@@ -3,17 +3,55 @@
 #include <vector>
 #include <cstdlib>
 #include <string>
+#include <fstream>
 using namespace std;
 
-iidsjfiosdjfpods
+/* Outline for Portfolio Part 3
+* 
+* Issues to fix from Part 2:
+* - ...none?
+* 
+* New Additions:
+* - Submarine Upgrades
+* - [Xbreakable terrainX] Replaced with: Shop System
+* - Saving and Loading Saves for the Game (File Streams)
+* 
+* Upgrades: (Done?)
+* Occurs - Surface Layer
+* Can spend your Funds on Upgrades to the Submarine, such as Air Capacity, Air Useage, Radar Boost (View Distance), and Item Capacity.
+* Add new Variables to track current Upgrade level
+* - For Air Capacity, have this be "MaxAir", which is what Air Pockets and the Surface should refill to.
+* - For Air Useage, have this be "AirEff", which is a reduction to Air consumed when moving. The minimum used when moving is always 1,
+*   so ensure that with a check.
+* - For Item Capacity, implement a "iSize" variable to track the list size. When the size is increased, make a Temp Item List, copy
+*   each item to the Temp, then overwrite the old Item list with the Temp List to make it the new Item List.
+* 
+* Shop: (Done?)
+* Occurs - Surface Layer
+* Can spend your Funds on Various Items to utilize while Exploring. When you reach the Surface, a few options from a list of options
+* will be randomly selected and displayed in the shop, with only one of each available at a time. When Bought, it should add the Item
+* to the Item List in the first open slot, and remove it from the Shop.
+* Possible Items:
+* - Dynamite. Works the same as the Looted ones, but a more consistent method to obtain
+* - O2 Tank. When Used, refills the Air as if you had gone into an Air Pocket
+* - Sonar. When Used, will inform you how many Treasure Tokens are on the current map
+* 
+* Saving: (Done?)
+* (this one needs research as it requires FileStreams)
+* Your main tip you got was to implement this in a separate class.
+* If possible, Check for Loading a Save before the Game begins it's recursive calls.
+* Additionaly, add a "Save" option when Reaching the Surface, which will save the run to a file, however that works.
+* 
+* Test it all at same time after full implementation.
+*/
 
 class Object
 {
 private:
+public:
 	int Status;
 	int Value;
 	int Rarity;
-public:
 	int row;
 	int col;
 	string Name;
@@ -48,8 +86,8 @@ public:
 			Rarity = -1;
 		else if (Status == -1)
 			Rarity = 0;
-		else if (Rarity > 5)
-			Rarity = 5;
+		else if (Rarity > 6)
+			Rarity = 6;
 		else
 			Rarity = r;
 
@@ -79,8 +117,8 @@ public:
 			Rarity = -1;
 		else if (Status == -1)
 			Rarity = 0;
-		else if (Rarity > 5)
-			Rarity = 5;
+		else if (Rarity > 6)
+			Rarity = 6;
 		else
 			Rarity = r;
 
@@ -114,8 +152,15 @@ public:
 			return "Very Rare";
 		else if (Rarity == 5)
 			return "Ultra Rare";
+		else if (Rarity == 6)
+			return "Flawless";
 		else
 			return "(Object Reference)";
+	}
+
+	int getRare()
+	{
+		return Rarity;
 	}
 
 	string getName()
@@ -171,9 +216,10 @@ private:
 	string endConf;
 public:
 	int Dives;
-	int Funds;
+	int Funds = 0;
+	int Score = 0;
 	int Air;
-	Object Items[10]; //modified only when used
+	Object Items[15]; //modified only when used
 	vector<vector<char>> Board1;
 	vector<vector<char>> Board2;
 	vector<vector<char>> Board3;
@@ -194,6 +240,19 @@ public:
 	string null;
 	int thisBoard = 0;
 
+	// "Upgrades" Variable Trackers
+	int MaxAir = 200;
+	int MAirLV = 0;
+
+	int AirEff = 0;
+	int EAirLV = 0;
+	
+	int iSize = 5;
+	int ISizeLV = 0;
+
+	bool Radar = false;
+	//This one is a useable item for temporary benefit. The timeframe is the current Dive when used.
+
 	Gameboard(size_t rows = 30, size_t cols = 15, char placeholder = '.')
 		: Board(rows, std::vector<char>(cols, placeholder)),
 		Board1(rows, std::vector<char>(cols, placeholder)),
@@ -202,8 +261,7 @@ public:
 		Board4(rows, std::vector<char>(cols, placeholder))
 		//Assigning placeholders to instantiate the 2d Vectors before modifying to allow for said modification.
 	{
-		Funds = 0;
-		Air = 400;
+		Air = MaxAir;
 		prevTile = '~';
 		subY = 2;
 		subX = 7;
@@ -429,6 +487,171 @@ public:
 		return Board[y][x];
 	}
 
+	void SaveGame()
+	{
+		ofstream SaveFile("Save.txt");
+
+		if (SaveFile.is_open())
+		{
+			//Standard Variables
+			SaveFile << Dives << endl;
+			SaveFile << Score << endl;
+			SaveFile << Funds << endl;
+			SaveFile << Air << endl;
+			cout << "Saved Game Variables" << endl;
+
+			SaveFile << thisBoard << endl;
+			cout << "Saved Board Tracker" << endl;
+
+			SaveFile << subY << endl;
+			SaveFile << subX << endl;
+			cout << "Saved Sub Coords" << endl;
+
+			SaveFile << prevY << endl;
+			SaveFile << prevX << endl;
+			SaveFile << prevTile << endl;
+			cout << "Saved Previous Tile Info" << endl;
+
+			//Upgrade Variables
+			SaveFile << MaxAir << endl;
+			SaveFile << MAirLV << endl;
+			cout << "Saved Max Air Upgrade Var's" << endl;
+
+			SaveFile << AirEff << endl;
+			SaveFile << EAirLV << endl;
+			cout << "Saved Air Eff. Upgrade Var's" << endl;
+
+			SaveFile << iSize << endl;
+			SaveFile << ISizeLV << endl;
+			cout << "Saved Item List Upgrade Var's" << endl;
+
+			//Item List
+			for (int i = 0; i <= iSize; i++)
+			{
+				SaveFile << Items[i].Name << endl;
+				SaveFile << Items[i].Status << endl;
+				SaveFile << Items[i].Value << endl;
+				SaveFile << Items[i].Rarity << endl;
+			}
+			cout << "Saved Active Item List" << endl;
+
+			//Current State of Maps in Order
+			for (int r = 0; r < 30; r++)
+			{
+				for (int c = 0; c < 15; c++)
+					SaveFile << Board1[r][c];
+				SaveFile << endl;
+			}
+			cout << "Saved Map 1" << endl;
+
+			for (int r = 0; r < 30; r++)
+			{
+				for (int c = 0; c < 15; c++)
+					SaveFile << Board2[r][c];
+				SaveFile << endl;
+			}
+			cout << "Saved Map 2" << endl;
+
+			for (int r = 0; r < 30; r++)
+			{
+				for (int c = 0; c < 15; c++)
+					SaveFile << Board3[r][c];
+				SaveFile << endl;
+			}
+			cout << "Saved Map 3" << endl;
+
+			for (int r = 0; r < 30; r++)
+			{
+				for (int c = 0; c < 15; c++)
+					SaveFile << Board4[r][c];
+				SaveFile << endl;
+			}
+			cout << "Saved Map 4" << endl;
+		}
+
+		SaveFile.close();
+		cout << "File Closed and fully Saved. Press a key to proceed." << endl;
+		cin >> null;
+	}
+
+	void LoadGame()
+	{
+		ifstream SaveFile("Save.txt");
+
+		if (SaveFile.is_open())
+		{
+			cout << "Save File Successfully Found. Compiling Data..." << endl;
+
+			//Standard Variables
+			SaveFile >> Dives;
+			SaveFile >> Score;
+			SaveFile >> Funds;
+			SaveFile >> Air;
+
+			SaveFile >> thisBoard;
+
+			SaveFile >> subY;
+			SaveFile >> subX;
+			
+			SaveFile >> prevY;
+			SaveFile >> prevX;
+			SaveFile >> prevTile;
+
+			//Upgrade Variables
+			SaveFile >> MaxAir;
+			SaveFile >> MAirLV;
+
+			SaveFile >> AirEff;
+			SaveFile >> EAirLV;
+
+			SaveFile >> iSize;
+			SaveFile >> ISizeLV;
+
+			//Item List
+			SaveFile.ignore();
+			for (int i = 0; i <= iSize; i++)
+			{
+				getline(SaveFile, Items[i].Name);
+				SaveFile >> Items[i].Status;
+				SaveFile >> Items[i].Value;
+				SaveFile >> Items[i].Rarity;
+				SaveFile.ignore();
+			}
+
+			//Current State of Map Files
+			for (int r = 0; r < 30; r++)
+			{
+				for (int c = 0; c < 15; c++)
+					Board1[r][c] = SaveFile.get();
+				SaveFile.ignore();
+			}
+			for (int r = 0; r < 30; r++)
+			{
+				for (int c = 0; c < 15; c++)
+					Board2[r][c] = SaveFile.get();
+				SaveFile.ignore();
+			}
+			for (int r = 0; r < 30; r++)
+			{
+				for (int c = 0; c < 15; c++)
+					Board3[r][c] = SaveFile.get();
+				SaveFile.ignore();
+			}
+			for (int r = 0; r < 30; r++)
+			{
+				for (int c = 0; c < 15; c++)
+					Board4[r][c] = SaveFile.get();
+				SaveFile.ignore();
+			}
+		}
+		else
+			cout << "No Save File was Found. Game will begin off of a new File." << endl;
+
+		cout << "Enter any key to Open the game." << endl;
+
+		SaveFile.close();
+	}
+
 	void Inspect()
 	{
 		string choice;
@@ -510,7 +733,7 @@ public:
 							if ((choice == "Y") || (choice == "y"))
 							{
 								bool maxed = true;
-								for (int I = 0; I < 10; I++)
+								for (int I = 0; I <= iSize; I++)
 								{
 									if (Items[I].getName() == "Null Object")
 										maxed = false;
@@ -518,7 +741,7 @@ public:
 								if (maxed == true)
 									cout << "Unable to Collect, Held Items at Capacity. Item Documented." << endl;
 								else
-									for (int s = 0; s < 10; s++)
+									for (int s = 0; s <= iSize; s++)
 										if (Items[s].getName() == "Null Object")
 										{
 											Items[s] = Temp[i];
@@ -549,7 +772,7 @@ public:
 													Board4[y][x] = ' ';
 											}
 											cout << "Item Collected!" << endl;
-											s = 10;
+											s = iSize;
 										}
 								cout << "Enter any input to continue" << endl;
 								cin >> null;
@@ -595,7 +818,7 @@ public:
 		{
 			if ((Board[subY][subX + 1] == '~') || (Board[subY][subX - 1] == '~'))
 			{
-				Air = 201;
+				Air = MaxAir;
 				surf = true;
 			}
 		}
@@ -626,41 +849,6 @@ public:
 					cout << "Cannot move in that direction, please select a different direction." << endl;
 					cin >> mov;
 				}
-				/* Note for next time you work on this:
-				* Current Task - Adapting the functions to work for multiple different Boards, and transferring the same Sub object to all of the Boards.
-				* 
-				* Currently was implementing the Connector functionality.
-				* 
-				* For Multi-Board interaction, "Board" is still the primary Board utilized. When switching between Boards, Update the old tile, update which Board
-				* is the primary Board, place the Sub in the corresponding tile, and update prevTile to ensure correct tile placement on moving away. Subsequently,
-				* ensure you order it correctly so that in process, the Display code still works as intended.
-				* Functions that edit the Boards globally (Like spawning/collecting loot, or destroying Terrain) should adjust the specific Board (Board[1/2/3/4]),
-				* then copy that board to the main Board followed by re-pasting the Sub icon in it's same place. The Sub icon should only exist on the Main Board,
-				* but **MUST** exist on the Main Board. In this process, prevTile should remain untouched so moving should still update the last tile correctly.
-				* 
-				* After "completing" this, create the other Boards on Notability, and import them. Do keep in mind they uniform in position and in formation, and
-				* make a Diamond shape when put all together. Also keep in mind the 4th Map's access points will all be blocked by Destructible Terrain.
-				* 
-				* 
-				* Later Task - Destructible Terrain.
-				* Add Items to fill the new Objects list size - two should be Dynamite, and identical in stats. Additionally, increase the sizes of the Item/Temp lists.
-				* Add the "Use" Action, which displays the Item List by Item Name. Enter a number for the specific item in the list's order, starting at 1. If it does not have a Use,
-				* give a Message stating as such - otherwise, display what the item will do and ask for confirmation to use it. This will use the item where the Sub is.
-				* 
-				* -- For now, it is only Dynamite. Future Implementations could be Weapons if there are hostile Tokens, such as Sea Mines or Harpoon Turrets, or consumable     --
-				* -- items that grant instantaneous changes/effects to Variables, such as single-use Air Tanks. (alongside the reprisal of the harsher Air reduction mechanics) --
-				* 
-				* Additionally with this, the player may not want to sell all their items. Implement the same list feature for when you reach the surface to sell items, but
-				* also display the Value of the Item, and (Useable) if it has a Use Case. Enter the item slot you want to sell, starting at 1 - entering "all" will sell All
-				* items, as it does currently by default.
-				* 
-				* -- This can also allow for a randomizing Shop to be added, which can offer more Useable Items, or upgrades to the Sub, such      --
-				* -- as Air Capacity/Efficiency, the aforementioned Sea Mines/Harpoon Turrets, increased Storage (Item list size), or more.        --
-				* -- If implemented later, note that purchased items are sold back for half value. While purchasing subtracts from Funds, the      --
-				* -- Score variable should remain untouched - implement when you make this. Same as Funds, but don't decrease it, and possibly     --
-				* -- could have other methods to increase it, such as hostile eliminations, and looting deeper areas. Display this upon Game End   --
-				* -- upon Game End for the final Score, as well as current Funds. Do Not display earned Funds upon Losing (dying, no air or enemy) --
-				*/
 
 				else
 				{
@@ -760,18 +948,6 @@ public:
 			//Check to determine if moving across maps - decided above when direction is input
 			if (cross == true)
 			{
-				/* TO DO:
-				* To Preface, if the above "cross" check works as intended, it will cancel out the movement on the current board,
-				* then trigger this If to switch which Board is the current board, alongside updating the Sub and previous tiles.
-				* 
-				* Inside each directional check, check for the current board (respecting which directional connectors appear on
-				* which board - by this, I mean don't check for a right-side connector tile on Map 3 like a dumbass), then which
-				* specific connector the Sub is currently on top of. From there, Place the Sub on the corresponding connector tile,
-				* and replace the old connector tile. Then after all the Directional Connector checks, verify and ensure that
-				* prevTile is still a connector tile, fixing it if it is somehow not - after all, you are going from one connector
-				* tile to another connector tile, so it should not change anyways. But you can't be too sure, coding is a pathway
-				* to dark methods and resources that many would consider to be, unnatural.
-				*/
 				if ((mov == "W") || (mov == "w"))
 				{
 					if (subX == 8)
@@ -1017,32 +1193,65 @@ public:
 
 			int x = 0;
 			int y = 0;
-			if (getX() < 2)
-				x = 2;
-			else if (getX() > 12)
-				x = 12;
-			else
-				x = getX();
-
-			if (getY() < 2)
-				y = 2;
-			else if (getY() > 27)
-				y = 27;
-			else
-				y = getY();
-
-			int modx = -2;
-			int mody = -2;
-			while (mody < 3)
+			if (Radar == false)
 			{
-				while (modx < 3)
+				if (getX() < 2)
+					x = 2;
+				else if (getX() > 12)
+					x = 12;
+				else
+					x = getX();
+
+				if (getY() < 2)
+					y = 2;
+				else if (getY() > 27)
+					y = 27;
+				else
+					y = getY();
+
+				int modx = -2;
+				int mody = -2;
+				while (mody < 3)
 				{
-					cout << Board[y + mody][x + modx];
-					modx++;
+					while (modx < 3)
+					{
+						cout << Board[y + mody][x + modx];
+						modx++;
+					}
+					modx = -2;
+					mody++;
+					cout << "\n";
 				}
-				modx = -2;
-				mody++;
-				cout << "\n";
+			}
+			else if (Radar == true)
+			{
+				if (getX() < 4)
+					x = 4;
+				else if (getX() > 10)
+					x = 10;
+				else
+					x = getX();
+
+				if (getY() < 4)
+					y = 4;
+				else if (getY() > 25)
+					y = 25;
+				else
+					y = getY();
+
+				int modx = -4;
+				int mody = -4;
+				while (mody < 5)
+				{
+					while (modx < 5)
+					{
+						cout << Board[y + mody][x + modx];
+						modx++;
+					}
+					modx = -4;
+					mody++;
+					cout << "\n";
+				}
 			}
 			cout << "\n";
 
@@ -1057,244 +1266,555 @@ public:
 			for (int I = 0; I < 4; I++)
 				if (Items[I].getName() != "Null Object")
 					reduce++;
+			reduce -= AirEff;
+			if (reduce < 0)
+				reduce = 1;
 			Air -= reduce;
-			cout << "Air Remaining: " << Air << "/400." << endl;
+			cout << "Air Remaining: " << Air << "/" << MaxAir << "." << endl;
 
 			//Apply Tile Actions
 			if (prevTile == 'O')
 			{
 				cout << "Reached Air Pocket." << endl;
-				Air = 400;
+				Air = MaxAir;
 				cout << "Air Refilled." << endl;
-				cout << "Enter any input to continue" << endl;
-				cin >> null;
 			}
 
 			if (prevTile == '~')
 			{
 				if (surf == false)
-				{
-					moving = false;
+				{					
+					bool action = true;
 					int fund = 0;
+					moving = false;
 					cout << "Reached Surface Tile." << endl;
 					cout << "Air Refilled." << endl;
-					Air = 400;
+					Air = MaxAir;
+					if (Radar == true)
+					{
+						Radar = false;
+						cout << "Radar Boost Expired." << endl;
+					}
 					string decide;
 					bool sell;
+					bool up;
+					bool buy;
 					bool empty = false;
-					cout << "Would you like to Sell any of your Items? [Y/N]" << endl;
-					cin >> decide;
-					if ((decide == "Y") || (decide == "y"))
+					int socket = 0;
+
+					//Determine the available Item Shop when resurfacing.
+					Object Shop[4];
+					for (int i = 0; i < 4; i++)
 					{
-						cout << "\033[2J\033[1;1H";
-						cout << "Displaying all held Items: (Name, 'Rarity', [Value])" << endl;
-						for (int i = 0; i < 10; i++)
-						{
-							if (Items[i].getName() != "Null Object")
-								cout << Items[i].getName() << ", '" << Items[i].getRar() << "' [" << Items[i].getVal() << "]" << endl;
-							else if (Items[i].getName() == "Null Object")
-								cout << "-" << endl;
-						}
-						cout << "Please enter an Item Index (1,2,3,4...), 'All' to sell any non-useable item, or 'Done' to finish selling Items" << endl;
+						int rando = rand() % 7;
+						if (rando == 0)
+							Shop[i] = Object(1, 50, 0, "O2 Tank");
+						else if (rando == 1)
+							Shop[i] = Object(1, 30, 0, "Dynamite");
+						else if (rando == 2)
+							Shop[i] = Object(1, 10, 0, "Sonar");
+						else if (rando == 3)
+							Shop[i] = Object(1, 50, 0, "Itemizer");
+						else if (rando == 4)
+							Shop[i] = Object(1, 30, 0, "Dynamite");
+						else if (rando == 5)
+							Shop[i] = Object(1, 75, 0, "Duplicator");
+						else if (rando == 6)
+							Shop[i] = Object(1, 50, 0, "Radar Boost");
+					}
+
+					while (action == true)
+					{
+						cout << "Would you like to Sell/Buy Items, or Purchase any Upgrades? [Sell, Buy, Upgrade, Leave]" << endl;
 						cin >> decide;
-						if ((decide != "1") && (decide != "2") && (decide != "3") && (decide != "4") && (decide != "5") &&
-							(decide != "6") && (decide != "7") && (decide != "8") && (decide != "9") && (decide != "10") &&
-							(decide != "All") && (decide != "all") && (decide != "Done") && (decide != "done"))
-							condition = false; //Format Check
-						else if ((decide == "Done") || (decide == "done"))
-							sell = false;
-						else
+
+						// Selling
+						if ((decide == "sell") || (decide == "Sell"))
+						{
 							sell = true;
-						while (condition == false) //Format Corrector
-						{
-							cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
-							cin >> decide;
-							if ((decide != "1") && (decide != "2") && (decide != "3") && (decide != "4") && (decide != "5") &&
-								(decide != "6") && (decide != "7") && (decide != "8") && (decide != "9") && (decide != "10") &&
-								(decide != "All") && (decide != "all") && (decide != "Done") && (decide != "done"))
-								condition = false;
-							else if ((decide == "Done") || (decide == "done"))
-							{
-								sell = false;
-								condition = true;
-							}
-							else
-							{
-								sell = true;
-								condition = true;
-							}
-						}
-
-						while (sell == true)
-						{
-							//Format Corrector after first Sell.
-							while (condition == false)
-							{
-								cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
-								cin >> decide;
-								if ((decide != "1") && (decide != "2") && (decide != "3") && (decide != "4") && (decide != "5") &&
-									(decide != "6") && (decide != "7") && (decide != "8") && (decide != "9") && (decide != "10") &&
-									(decide != "All") && (decide != "all") && (decide != "Done") && (decide != "done"))
-									condition = false;
-								else if ((decide == "Done") || (decide == "done"))
-								{
-									sell = false;
-									condition = true;
-								}
-								else
-								{
-									sell = true;
-									condition = true;
-								}
-							}
-							if ((decide == "All") || (decide == "all"))
-							{
-								for (int i = 0; i < 10; i++)
-									if (Items[i].getStat() != 1)
-									{
-										fund += Items[i].getVal();
-										Items[i] = Object();
-									}
-							}
-
-							//Determines Item Index to Sell based on the Input. If Check/Corrector works as intended, this will not have an issue proceeding.
-							if (decide == "1")
-							{
-								if (Items[0].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[0].getVal();
-									Items[0] = Object();
-								}
-							}
-							else if (decide == "2")
-							{
-								if (Items[1].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[1].getVal();
-									Items[1] = Object();
-								}
-							}
-							else if (decide == "3")
-							{
-								if (Items[2].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[2].getVal();
-									Items[2] = Object();
-								}
-							}
-							else if (decide == "4")
-							{
-								if (Items[3].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[3].getVal();
-									Items[3] = Object();
-								}
-							}
-							else if (decide == "5")
-							{
-								if (Items[4].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[4].getVal();
-									Items[4] = Object();
-								}
-							}
-							else if (decide == "6")
-							{
-								if (Items[5].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[5].getVal();
-									Items[5] = Object();
-								}
-							}
-							else if (decide == "7")
-							{
-								if (Items[6].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[6].getVal();
-									Items[6] = Object();
-								}
-							}
-							else if (decide == "8")
-							{
-								if (Items[7].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[7].getVal();
-									Items[7] = Object();
-								}
-							}
-							else if (decide == "9")
-							{
-								if (Items[8].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[8].getVal();
-									Items[8] = Object();
-								}
-							}
-							else if (decide == "10")
-							{
-								if (Items[9].getName() == "Null Object")
-									empty = true;
-								else
-								{
-									fund += Items[9].getVal();
-									Items[9] = Object();
-								}
-							}
-							
-
-							//Wipes Output Window, and resets Sell process/confirmation check, with the updated Items list from what item was sold
+							condition = false;
 							cout << "\033[2J\033[1;1H";
-							if(empty == true)
-								cout << "Invalid Item Index - There is no Item in that slot." << endl;
-							else
-							{
-								cout << "Item(s) Sold. Funds Gained this Dive: $" << fund << endl;
-								cout << "Displaying all held Items: (Name, 'Rarity', [Value])" << endl;
-							}
-							for (int i = 0; i < 10; i++)
+							cout << "Displaying all held Items: (Name, 'Rarity', [Value])" << endl;
+							for (int i = 0; i <= iSize; i++)
 							{
 								if (Items[i].getName() != "Null Object")
 									cout << Items[i].getName() << ", '" << Items[i].getRar() << "' [" << Items[i].getVal() << "]" << endl;
 								else if (Items[i].getName() == "Null Object")
 									cout << "-" << endl;
 							}
-							
-							cout << "Please enter an Item Index (1,2,3,4...), or 'Done' to finish selling Items" << endl;
-							cin >> decide;
-							if ((decide != "1") && (decide != "2") && (decide != "3") && (decide != "4") && (decide != "5") &&
-								(decide != "6") && (decide != "7") && (decide != "8") && (decide != "9") && (decide != "10") &&
-								(decide != "All") && (decide != "all") && (decide != "Done") && (decide != "done"))
-								condition = false;
-							else if ((decide == "Done") || (decide == "done"))
-								sell = false;
-							else
-								sell = true;
+						
+							while (sell == true)
+							{
+								//Format Corrector. Sell Process defaults to here 
+								while (condition == false)
+								{
+									cout << "Please enter an Item Index (0,1,2,3,4...), 'All' to sell any non-useable item, or 'Done' to finish selling Items" << endl;
+									cin >> decide;
+
+									if ((decide == "Done") || (decide == "done"))
+									{
+										sell = false;
+										condition = true;
+									}
+									else if ((decide == "All") || (decide == "all"))
+										condition = true;
+									else
+									{
+										try
+										{
+											socket = stoi(decide);
+											condition = true;
+										}
+										catch (invalid_argument)
+										{
+											condition = false;
+										}
+										catch (out_of_range)
+										{
+											condition = false;
+										}
+									}
+
+									if (condition == false)
+										cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
+								}
+
+								if ((decide == "All") || (decide == "all"))
+								{
+									for (int i = 0; i <= iSize; i++)
+										if (Items[i].getStat() != 1)
+										{
+											fund += Items[i].getVal();
+											Items[i] = Object();
+										}
+									Funds += fund;
+								}
+								else if ((decide != "All") && (decide != "all") && (decide != "Done") && (decide != "done"))
+									socket = stoi(decide);
+
+								//Determines Item Index to Sell based on the Input. If Check/Corrector works as intended, this will not have an issue proceeding.
+								if (sell == true)
+								{
+									if (socket < 0)
+										cout << "|ERROR - Invalid Item Index. The Index Input Cannot be Negative.|" << endl;
+									else if (socket > iSize)
+										cout << "|ERROR - Invalid Item Index. The Index Input Cannot be Larger than the Item List Size.|" << endl;
+									else
+										if (Items[socket].getName() == "Null Object")
+											empty = true;
+										else
+										{
+											fund += Items[socket].getVal();
+											Funds += Items[socket].getVal();
+											Items[socket] = Object();
+										}
+								
+									//Wipes Output Window, and resets Sell process/confirmation check, with the updated Items list from what item was sold
+									cout << "\033[2J\033[1;1H";
+									if (empty == true)
+										cout << "Invalid Item Index - There is no Item in that slot." << endl;
+									else
+									{
+										cout << "Item(s) Sold. Funds Gained this Dive: $" << fund << endl;
+										cout << "Displaying all held Items: (Name, 'Rarity', [Value])" << endl;
+									}
+									for (int i = 0; i <= iSize; i++)
+									{
+										if (Items[i].getName() != "Null Object")
+											cout << Items[i].getName() << ", '" << Items[i].getRar() << "' [" << Items[i].getVal() << "]" << endl;
+										else if (Items[i].getName() == "Null Object")
+											cout << "-" << endl;
+									}
+									condition = false; //sets back to the Format Checker
+								}
+							}
 						}
+						else if ((decide == "buy") || (decide == "Buy"))
+						{
+							bool fail = true;
+							buy = true;
+							condition = false;
+							cout << "\033[2J\033[1;1H";
+							cout << "Displaying all available Items: (Name, Cost)" << endl;
+							for (int i = 0; i < 4; i++)
+							{
+								if (Shop[i].getName() != "Null Object")
+									cout << Shop[i].getName() << ", [" << Shop[i].getVal()*5 << "]" << endl;
+								else if (Shop[i].getName() == "Null Object")
+									cout << "-" << endl;
+							}
+
+							while (buy == true)
+							{
+								bool pass = false;
+								//Format corrector.
+								while (condition == false)
+								{
+									cout << "Please select the item you'd like to purchase [1,2,3,4], or 'Done' to go back." << endl;
+									cin >> decide;
+									if ((decide != "1") && (decide != "2") && (decide != "3") &&
+										(decide != "4") && (decide != "Done") && (decide != "done"))
+										condition = false;
+									else if ((decide == "Done") || (decide == "done"))
+									{
+										buy = false;
+										condition = true;
+									}
+									else
+										condition = true;
+
+									if (condition == false)
+										cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
+								}
+
+								if (decide == "1")
+								{
+									if (Shop[0].getName() == "Null Object")
+										cout << "This Item Slot is Empty. You cannot purchase nothing." << endl;
+									else
+									{
+										cout << "\033[2J\033[1;1H";
+										cout << "Item:" << Shop[0].getName() << endl;
+										cout << "Price:" << Shop[0].getVal() * 5 << endl;
+										cout << "\nWould you like to buy this? [Y/N]" << endl;
+										cin >> decide;
+										if ((decide == "Y") || (decide == "y"))
+										{
+											if (Funds >= Shop[0].getVal() * 5)
+											{
+												Funds -= Shop[0].getVal() * 5;
+												for (int n = 0; n <= iSize; n++)
+												{
+													if (Items[n].getName() == "Null Object")
+													{
+														Items[n] = Shop[0];
+														n = iSize + 1;
+													}
+												}
+												cout << "Item Bought" << endl;
+												Shop[0] = Object();
+												fail = false;
+											}
+											else
+												fail = true;
+										}
+										else if ((decide == "N") || (decide == "n"))
+											pass = false;
+									}
+								}
+
+								if (decide == "2")
+								{
+									if (Shop[1].getName() == "Null Object")
+										cout << "This Item Slot is Empty. You cannot purchase nothing." << endl;
+									else
+									{
+										cout << "\033[2J\033[1;1H";
+										cout << "Item:" << Shop[1].getName() << endl;
+										cout << "Price:" << Shop[1].getVal() * 5 << endl;
+										cout << "\nWould you like to buy this? [Y/N]" << endl;
+										cin >> decide;
+										if ((decide == "Y") || (decide == "y"))
+										{
+											if (Funds >= Shop[1].getVal() * 5)
+											{
+												Funds -= Shop[1].getVal() * 5;
+												for (int n = 0; n <= iSize; n++)
+												{
+													if (Items[n].getName() == "Null Object")
+													{
+														Items[n] = Shop[1];
+														n = iSize + 1;
+													}
+												}
+												cout << "Item Bought" << endl;
+												Shop[1] = Object();
+												fail = false;
+											}
+											else
+												fail = true;
+										}
+										else if ((decide == "N") || (decide == "n"))
+											pass = false;
+									}
+								}
+
+								if (decide == "3")
+								{
+									if (Shop[2].getName() == "Null Object")
+										cout << "This Item Slot is Empty. You cannot purchase nothing." << endl;
+									else
+									{
+										cout << "\033[2J\033[1;1H";
+										cout << "Item:" << Shop[2].getName() << endl;
+										cout << "Price:" << Shop[2].getVal() * 5 << endl;
+										cout << "\nWould you like to buy this? [Y/N]" << endl;
+										cin >> decide;
+										if ((decide == "Y") || (decide == "y"))
+										{
+											if (Funds >= Shop[2].getVal() * 5)
+											{
+												Funds -= Shop[2].getVal() * 5;
+												for (int n = 0; n <= iSize; n++)
+												{
+													if (Items[n].getName() == "Null Object")
+													{
+														Items[n] = Shop[2];
+														n = iSize + 1;
+													}
+												}
+												cout << "Item Bought" << endl;
+												Shop[2] = Object();
+												fail = false;
+											}
+											else
+												fail = true;											
+										}
+										else if ((decide == "N") || (decide == "n"))
+											pass = false;
+									}
+								}
+
+								if (decide == "4")
+								{
+									if (Shop[3].getName() == "Null Object")
+										cout << "This Item Slot is Empty. You cannot purchase nothing." << endl;
+									else
+									{
+										cout << "\033[2J\033[1;1H";
+										cout << "Item:" << Shop[3].getName() << endl;
+										cout << "Price:" << Shop[3].getVal() * 5 << endl;
+										cout << "\nWould you like to buy this? [Y/N]" << endl;
+										cin >> decide;
+										if ((decide == "Y") || (decide == "y"))
+										{
+											if (Funds >= Shop[3].getVal() * 5)
+											{
+												Funds -= Shop[3].getVal() * 5;
+												for (int n = 0; n <= iSize; n++)
+												{
+													if (Items[n].getName() == "Null Object")
+													{
+														Items[n] = Shop[3];
+														n = iSize + 1;
+													}
+												}
+												cout << "Item Bought" << endl;
+												Shop[3] = Object();
+												fail = false;
+											}
+											else
+												fail = true;
+										}
+										else if ((decide == "N") || (decide == "n"))
+											pass = false;
+									}
+								}
+
+								if (pass == true)
+								{
+									if (fail == true)
+										cout << "Insufficient Funds to purchase Item." << endl;
+									else if (fail == false)
+										cout << "Item Purchased." << endl;
+									cout << "Available Funds: " << Funds << endl;
+									cout << "Displaying all available Items: (Name, Cost)" << endl;
+									for (int i = 0; i < 4; i++)
+									{
+										if (Shop[i].getName() != "Null Object")
+											cout << Shop[i].getName() << ", [" << Shop[i].getVal() * 5 << "]" << endl;
+										else if (Shop[i].getName() == "Null Object")
+											cout << "-" << endl;
+									}
+								}
+								condition = false; //sets back to the Format Checker
+								if ((decide == "Done") || (decide == "done"))
+									buy = false;
+								else
+									buy = true;
+							}
+						}
+						else if ((decide == "upgrade") || (decide == "Upgrade"))
+						{
+							up = true;
+							int cost;
+
+							cout << "\033[2J\033[1;1H";
+							while (up == true)
+							{
+								cout << "Here are all the possible Upgrades that can be made to your Sub, alongside their current value:" << endl;
+
+								cout << "\n Total Air Capacity: " << MAirLV << "  (Maximum Air: 600, 4)" << endl;
+								cout << "Air Efficiency: " << EAirLV << "  (Maximum Air Efficiency: 5)" << endl;
+								cout << "Item Storage: " << ISizeLV << "  (Maximum Item Storage LV: 10)" << endl;
+
+								cout << "Which would you like to Upgrade? (AirC, AirE, ISize, Done to go back)" << endl;
+								condition = false;
+								while (condition == false)
+								{
+									cin >> decide;
+									if ((decide == "AirC") || (decide == "AirE") || (decide == "ISize"))
+										condition = true;
+									else if ((decide == "Done") || (decide == "done"))
+									{
+										up = false;
+										condition = true;
+									}
+									else
+										condition = false;
+
+									if (condition == false)
+										cout << "|ERROR - Improper entry Format. Please use the requested format.|" << endl;
+								}
+
+								if (up == true)
+								{
+									if (decide == "AirC")
+									{
+										if (MAirLV == 4)
+											cout << "Air Capacity is at it's Highest Level and cannot be upgraded further." << endl;
+										else
+										{
+											cost = 250 * (MAirLV + 1);
+											cout << "\033[2J\033[1;1H";
+											cout << "Upgrade type: Air Capacity" << endl;
+											cout << "Current Air Capacity: " << MaxAir << " (Level " << MAirLV << "/4)" << endl;
+											cout << "Upgrade Cost: $" << cost << endl;
+											cout << "Current Funds: $" << Funds << endl;
+
+											if (Funds < cost)
+												cout << "Insufficient Funds to purchase this Upgrade." << endl;
+											else
+											{
+												cout << "Would you like to obtain this upgrade? (Y/N)" << endl;
+												
+												condition = false;
+												while (condition == false)
+												{
+													cin >> decide;
+
+													if ((decide == "Y") || (decide == "y"))
+													{
+														condition = true;
+														MAirLV++;
+														MaxAir += 100;
+														Air = MaxAir;
+														Funds -= cost;
+														cost = 0;
+														cout << "Upgrade Purchased and Applied." << endl;
+													}
+													else if ((decide == "N") || (decide == "n"))
+													{
+														condition = true;
+													}
+													else
+														cout << "|ERROR - Improper entry Format. Please use the requested format.|" << endl;
+												}
+											}
+										}
+									}
+
+									else if (decide == "AirE")
+									{
+										if (EAirLV == 5)
+											cout << "Air Efficiency is at it's Highest Level and cannot be upgraded further." << endl;
+										else
+										{
+											cost = 325 * (EAirLV + 1);
+											cout << "\033[2J\033[1;1H";
+											cout << "Upgrade type: Air Efficiency" << endl;
+											cout << "Current Air Efficiency: " << AirEff << " (Level " << EAirLV << "/5)" << endl;
+											cout << "Upgrade Cost: $" << cost << endl;
+											cout << "Current Funds: $" << Funds << endl;
+
+											if (Funds < cost)
+												cout << "Insufficient Funds to purchase this Upgrade." << endl;
+											else
+											{
+												cout << "Would you like to obtain this upgrade? (Y/N)" << endl;
+
+												condition = false;
+												while (condition == false)
+												{
+													cin >> decide;
+
+													if ((decide == "Y") || (decide == "y"))
+													{
+														condition = true;
+														EAirLV++;
+														Funds -= cost;
+														cost = 0;
+														cout << "Upgrade Purchased and Applied." << endl;
+													}
+													else if ((decide == "N") || (decide == "n"))
+													{
+														condition = true;
+													}
+													else
+														cout << "|ERROR - Improper entry Format. Please use the requested format.|" << endl;
+												}
+											}
+										}
+									}
+
+									if (decide == "ISize")
+									{
+										if (ISizeLV == 10)
+											cout << "Air Efficiency is at it's Highest Level and cannot be upgraded further." << endl;
+										else
+										{
+											cost = 150 * (ISizeLV + 1);
+											cout << "\033[2J\033[1;1H";
+											cout << "Upgrade type: Air Efficiency" << endl;
+											cout << "Current Item Capacity: " << iSize + 1 << " (Level " << ISizeLV << "/10)" << endl;
+											cout << "Upgrade Cost: $" << cost << endl;
+											cout << "Current Funds: $" << Funds << endl;
+
+											if (Funds < cost)
+												cout << "Insufficient Funds to purchase this Upgrade." << endl;
+											else
+											{
+												cout << "Would you like to obtain this upgrade? (Y/N)" << endl;
+
+												condition = false;
+												while (condition == false)
+												{
+													cin >> decide;
+
+													if ((decide == "Y") || (decide == "y"))
+													{
+														condition = true;
+														ISizeLV++;
+														iSize++;
+														Funds -= cost;
+														cost = 0;
+														cout << "Upgrade Purchased and Applied." << endl;
+													}
+													else if ((decide == "N") || (decide == "n"))
+													{
+														condition = true;
+													}
+													else
+														cout << "|ERROR - Improper entry Format. Please use the requested format.|" << endl;
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+						else if ((decide == "leave") || (decide == "Leave"))
+							action = false;
+						else
+							cout << "|ERROR - Improper entry Format. Please use the requested format.|" << endl;
 					}
-					
+
 					for (int I = 0; I < 20; I++) //wipes saved items found on the Dive.
 						Temp[I] = Object();
 					cout << "New Funds Scavenged on Dive - $" << fund << endl;
-					Funds += fund;
 					cout << "Current Funds Total - $" << Funds << endl;
+					Score += fund;
+					cout << "Current Score - " << Score << endl;
 					Dives++;
 					cout << "Total Dives Completed: " << Dives << endl;
 
@@ -1333,6 +1853,25 @@ public:
 
 						cout << "(New Treasure Wave Created)" << endl;
 					}
+					cout << "Would you like to Save your Progress? (Y/N)" << endl;
+					condition = false;
+					while (condition == false)
+					{
+						cin >> decide;
+						if ((decide == "Y") || (decide == "y"))
+						{
+							condition = true;
+							SaveGame();
+						}
+						else if ((decide == "N") || (decide == "n"))
+							condition = true;
+						else
+							condition = false;
+
+						if (condition == false)
+							cout << "|ERROR - Improper entry Format. Please use the requested format.|" << endl;
+					}
+
 					cout << "Enter any input to continue" << endl;
 					cin >> null;
 				}
@@ -1348,224 +1887,279 @@ public:
 
 	void Use()
 	{
-		bool condition = true;
+		bool condition = false;
 		bool use = false;
 		string decide;
-		int index;
+		int index = 0;
 		cout << "Displaying all held Items:" << endl;
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i <= iSize; i++)
 		{
 			if (Items[i].getName() != "Null Object")
 				cout << Items[i].getName() << endl;
 			else if (Items[i].getName() == "Null Object")
 				cout << "-" << endl;
 		}
-		cout << "Please enter an Item Index (1,2,3,4...), or 'Done' to cancel and go back." << endl;
-		cin >> decide;
-		if ((decide != "1") && (decide != "2") && (decide != "3") && (decide != "4") && (decide != "5") &&
-			(decide != "6") && (decide != "7") && (decide != "8") && (decide != "9") && (decide != "10") &&
-			(decide != "Done") && (decide != "done"))
-			condition = false;
-		else if ((decide == "Done") || (decide == "done"))
-			return;
-		else
-			use = true;
+
+		//Format Checker
 		while (condition == false)
 		{
-			cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
+			cout << "Please enter an Item Index (0,1,2,3,4...), or 'Done' to cancel and go back." << endl;
 			cin >> decide;
-			if ((decide != "1") && (decide != "2") && (decide != "3") && (decide != "4") && (decide != "5") &&
-				(decide != "6") && (decide != "7") && (decide != "8") && (decide != "9") && (decide != "10") &&
-				(decide != "Done") && (decide != "done"))
-				condition = false;
-			else if ((decide == "Done") || (decide == "done"))
+
+			if ((decide == "Done") || (decide == "done"))
 				return;
 			else
 			{
-				use = true;
-				condition = true;
+				try
+				{
+					index = stoi(decide);
+					condition = true;
+				}
+				catch (invalid_argument)
+				{
+					condition = false;
+				}
+				catch (out_of_range)
+				{
+					condition = false;
+				}
 			}
+
+			if (condition == false)
+				cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
 		}
 
-		while (use == true)
+		if (index < 0)
+			cout << "|ERROR - Invalid Item Index. The Index Input Cannot be Negative.|" << endl;
+		else if (index > iSize)
+			cout << "|ERROR - Invalid Item Index. The Index Input Cannot be Larger than the Item List Size.|" << endl;
+		else
 		{
-
-			if (decide == "1")
+			if (Items[index].getName() == "Null Object")
 			{
-				if (Items[0].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[0].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
+				cout << "Invalid Item Index - There is no Item in that slot." << endl;
+				use = false;
 			}
-			else if (decide == "2")
-			{
-				if (Items[1].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[1].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-			else if (decide == "3")
-			{
-				if (Items[2].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[2].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-			else if (decide == "4")
-			{
-				if (Items[3].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[3].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-			else if (decide == "5")
-			{
-				if (Items[4].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[4].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-			else if (decide == "6")
-			{
-				if (Items[5].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[5].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-			else if (decide == "7")
-			{
-				if (Items[6].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[6].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-			else if (decide == "8")
-			{
-				if (Items[7].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[7].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-			else if (decide == "9")
-			{
-				if (Items[8].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[8].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-			else if (decide == "10")
-			{
-				if (Items[9].getName() == "Null Object")
-					cout << "Invalid Item Index - There is no Item in that slot." << endl;
-				else
-				{
-					if (Items[9].getStat() != 1)
-						cout << "This Item has no use" << endl;
-					else
-						use = false;
-				}
-			}
-
-		}
-		index = stoi(decide);
-		index--;
-
-		if (Items[index].getName() == "Dynamite")
-			cout << "Item: Dynamite. \nDetails: When used, will destroy any Destructible Terrain in a 3x3 space." << endl;
-		//else if(Items[index].getName() == "item name")
-		//	cout << "Item: (name). \nDetails: (Describe Functionality)" << endl;
-
-		cout << "\nWould you like to use this item? (Y/N)" << endl;
-		cin >> decide;
-		if ((decide != "Y") && (decide != "y") && (decide != "N") && (decide != "n"))
-			condition = false;
-		while (condition = false)
-		{
-			cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
-			cin >> decide;
-			if ((decide != "Y") && (decide != "y") && (decide != "N") && (decide != "n"))
-				condition = false;
 			else
-				condition = true;
+			{
+				if (Items[index].getStat() != 1)
+				{
+					cout << "This Item has no use" << endl;
+					use = false;
+				}
+				else
+					use = true;
+			}
 		}
 
-		if ((decide == "Y") || (decide == "y"))
+		if (use == true)
 		{
 			if (Items[index].getName() == "Dynamite")
+				cout << "Item: Dynamite. \nDetails: When used, will destroy any Destructible Terrain in a 3x3 space." << endl;
+
+			else if (Items[index].getName() == "O2 Tank")
+				cout << "Item: O2 Tank. \nDetails: Refills the Sub's Air to full capacity." << endl;
+
+			else if (Items[index].getName() == "Sonar")
+				cout << "Item: Sonar. \nDetails: Scans the current Map for the total number of Treasures remaining on it." << endl;
+
+			else if (Items[index].getName() == "Itemizer")
+				cout << "Item: Itemizer. \nDetails: Upgrades the Rarity of an Item you currently possess." << endl;
+
+			else if (Items[index].getName() == "Duplicator")
+				cout << "Item: Duplicator. \nDetails: Duplicates an item you currently possess, replacing this one." << endl;
+
+			else if (Items[index].getName() == "Radar Boost")
+				cout << "Item: Radar Boost. \nDetails: Greatly Improves the range at which the Sub can see while on this Dive." << endl;
+			
+			cout << "\nWould you like to use this item? (Y/N)" << endl;
+			condition = false;
+			while (condition == false)
 			{
-				if (prevTile == '=') //Error check/catch to prevent Out of Bound's Crash
-				{
-					cout << "ERROR | Use of this Item at current location will crash the game. Item cannot be used at this time." << endl;
-					return;
-				}
-				for (int y = subY - 1; y < subY + 2; y++)
-				{
-					for (int x = subX - 1; x < subX + 2; x++)
-						if (Board[y][x] == '?')
-						{
-							Board[y][x] = ' ';
-							if (thisBoard == 1)
-								Board1[y][x] = ' ';
-							else if (thisBoard == 2)
-								Board2[y][x] = ' ';
-							else if (thisBoard == 3)
-								Board3[y][x] = ' ';
-							else if (thisBoard == 4)
-								Board4[y][x] = ' ';
-						}
-				}
-				Items[index] = Object();
-				cout << "Item Used" << endl;
+				cin >> decide;
+				if ((decide != "Y") && (decide != "y") && (decide != "N") && (decide != "n"))
+					condition = false;
+				else
+					condition = true;
+
+				if (condition == false)
+					cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
 			}
-			//Insert "Else If's" for future Useable Items, if any are made.
+
+			if ((decide == "Y") || (decide == "y"))
+			{
+				if (Items[index].getName() == "Dynamite")
+				{
+					if (prevTile == '=') //Error check/catch to prevent Out of Bound's Crash
+					{
+						cout << "|ERROR - Use of this Item at current location will crash the game. Item cannot be used at this time.|" << endl;
+						return;
+					}
+					for (int y = subY - 1; y < subY + 2; y++)
+					{
+						for (int x = subX - 1; x < subX + 2; x++)
+							if (Board[y][x] == '?')
+							{
+								Board[y][x] = ' ';
+								if (thisBoard == 1)
+									Board1[y][x] = ' ';
+								else if (thisBoard == 2)
+									Board2[y][x] = ' ';
+								else if (thisBoard == 3)
+									Board3[y][x] = ' ';
+								else if (thisBoard == 4)
+									Board4[y][x] = ' ';
+							}
+					}
+					Items[index] = Object();
+					cout << "Item Used" << endl;
+				}
+
+				else if (Items[index].getName() == "O2 Tank")
+				{
+					Air = MaxAir;
+					Items[index] = Object();
+					cout << "Item Used" << endl;
+				}
+
+				else if (Items[index].getName() == "Sonar")
+				{
+					int count = 0;
+					for (int c = 0; c < 30; c++)
+						for (int r = 0; r < 15; r++)
+							if (Board[c][r] == '*')
+								count++;
+							else if (Board[c][r] == '@')
+								if (&prevTile == "*")
+									count++;
+
+					cout << "There are " << count << " Treasures on this Map." << endl;
+					Items[index] = Object();
+					cout << "Item Used" << endl;
+				}
+
+				else if (Items[index].getName() == "Itemizer")
+				{
+					int socket;
+					condition = false;
+					while (condition == false)
+					{
+						cout << "Displaying Item List... [Format: 'Name', (Rarity)]" << endl;
+						for (int l = 0; l < iSize; l++)
+						{
+							if (Items[l].getName() == "Null Object")
+								cout << "~" << endl;
+							else
+								cout << Items[l].getName() << " (" << Items[l].getRar() << ")" << endl;
+						}
+						
+						cout << "Please select the Item Index (0,1,2,3,4...) you would like to use this on, or 'None' to cancel." << endl;
+						cin >> decide;
+						if ((decide == "None") || (decide == "none"))
+							condition = true;
+
+						try
+						{
+							socket = stoi(decide);
+							condition = true;
+						}
+						catch (invalid_argument)
+						{
+							condition = false;
+						}
+						catch (out_of_range)
+						{
+							condition = false;
+						}
+
+
+						if (condition == false)
+							cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
+					}
+					if (socket == index)
+						cout << "You cannot use the Itemizer on itself." << endl;
+					else if (Items[socket].getName() == "Null Object")
+						cout << "You cannot use the Itemizer on a nonexistent Object." << endl;
+					else if (socket > iSize)
+						cout << "You cannot use the Itemizer with item slots you do not possess." << endl;
+					else
+					{						
+						if (Items[socket].getRare() == 6)
+							cout << "Item is at highest possible Rarity, cannot use Itemizer on it." << endl;
+						else
+						{
+							Items[socket] = Object(Items[socket].getStat(), Items[socket].getVal(), (Items[socket].getRare() + 1), Items[socket].getName());
+
+							Items[index] = Object();
+							cout << "Item Used" << endl;
+						}
+					}
+				}
+
+				else if (Items[index].getName() == "Duplicator")
+				{
+					int socket;
+					condition = false;
+					while (condition == false)
+					{
+						cout << "Displaying Item List... [Format: 'Name', (Rarity)]" << endl;
+						for (int l = 0; l < iSize; l++)
+						{
+							if (Items[l].getName() == "Null Object")
+								cout << "~" << endl;
+							else
+								cout << Items[l].getName() << " (" << Items[l].getRar() << ")" << endl;
+						}
+
+						cout << "Please select the Item Index (0,1,2,3,4...) you would like to use this on, or 'None' to cancel." << endl;
+						cin >> decide;
+						if ((decide == "None") || (decide == "none"))
+							condition = true;
+
+						try
+						{
+							socket = stoi(decide);
+							condition = true;
+						}
+						catch (invalid_argument)
+						{
+							condition = false;
+						}
+						catch (out_of_range)
+						{
+							condition = false;
+						}
+
+
+						if (condition == false)
+							cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
+					}
+					if (socket == index)
+						cout << "You cannot use the Duplicator on itself." << endl;
+					else if (Items[socket].getName() == "Null Object")
+						cout << "You cannot use the Duplicator on a nonexistent Object." << endl;
+					else if (socket > iSize)
+						cout << "You cannot use the Duplicator with item slots you do not possess." << endl;
+					else
+					{
+						Items[index] = Object(Items[socket].getStat(), Items[socket].getVal(), (Items[socket].getRare()), Items[socket].getName());
+						cout << "Item Used" << endl;
+					}
+				}
+
+				else if (Items[index].getName() == "Radar Boost")
+				{
+					Radar = true;
+					cout << "Radar Boost Enabled." << endl;
+					Items[index] = Object();
+					cout << "Item Used" << endl;
+				}
+				//Insert "Else If's" for future Useable Items, if any are made.
+
+			}
+			else if ((decide == "N") || (decide == "n"))
+				cout << "Shelving the Item to save it for the next game." << endl;
 		}
-		else if ((decide == "N") || (decide == "n"))
-			cout << "Shelving the Item to save it for the next game." << endl;
 
 		cout << "Enter any input to continue" << endl;
 		cin >> null;
@@ -1579,21 +2173,21 @@ public:
 		{
 			cout << "Reason - Air Depleted (GAME OVER)\n" << endl;
 			cout << "Total Dives Completed: " << Dives << endl;
-			cout << "Total Funds Recovered: $" << (Funds / 2) << endl;
+			cout << "Total Score:" << (Score / 2) << endl;
 			cout << "(Score Reduced to Lose outcome)" << endl;
 		}
 		else if ((endConf == "Y") || (endConf == "y"))
 		{
 			cout << "Reason - Expedition Ended (GAME WIN)\n" << endl;
 			cout << "Total Dives Completed: " << Dives << endl;
-			cout << "Total Funds Recovered: $" << Funds << endl;
+			cout << "Total Score:" << Score << endl;
 			cout << "\n";
 		}
 		else
 		{
 			cout << "Reason - Manual Trigger (GAME CLOSE)\n" << endl;
 			cout << "Total Dives Completed: " << Dives << endl;
-			cout << "Total Funds Recovered: $" << Funds << endl;
+			cout << "Total Score:" << Score << endl;
 			cout << "\n";
 		}
 
@@ -1624,7 +2218,7 @@ public:
 					check = true;
 					endGame = true;
 				}
-				else if ((Action != "Move") && (Action != "move") && (Action != "Inspect") && (Action != "inspect") && (Action != "Use") && (Action != "use") && (Action != "Fill") && (Action != "Give"))
+				else if ((Action != "Move") && (Action != "move") && (Action != "Inspect") && (Action != "inspect") && (Action != "Use") && (Action != "use") && (Action != "Fill") && (Action != "Give") && (Action != "Pay"))
 				{
 					cout << "|ERROR - Improper Prompt Response Format. Please use the requested Format for Response.|" << endl;
 					cin >> Action;
@@ -1643,84 +2237,23 @@ public:
 				Air = 500;
 			else if (Action == "Give")
 			{
-				for (int DEV = 0; DEV < 10; DEV++)
+				for (int DEV = 0; DEV <= iSize; DEV++)
 				{
 					if (Items[DEV].getName() == "Null Object")
 					{
 						Items[DEV] = objects[10];
-						DEV = 10;
+						DEV = iSize + 1;
 					}
 				}
 			}
+			else if (Action == "Pay")
+				Funds += 100;
 			Play();
 		}
 		else if (endGame == true)
 			End();
 	}
 };
-
-/* OUTLINE:
-* PORTFOLIO PART 2
-* Fixes from Portfolio 1:
-* -Identify and Fix crash/error when moving against Right Map Wall
-*     | Fixed - Error was in Printing the Map was O.B.O. (if current horizontal index was +12, set to 12. Was instead 13) |
-* -Adjust Action Inputs to not be case-sensitive
-*     | Done - Added lowercase Variants to move inputs |
-* -Refine moving to allow continuous inputs, instead of declaring "move" each time
-*     | Done - Added a Boolean Variable to dictate a recursive call within the Move function, calling itself. |
-* 
-* New Additions for Portfolio 2:
-* -Air Bubbles [Already Done from Portfolio 1]
-* -Levers/Doors, allowed to be replaced with Destructible Terrain using Items and utilizing the pre-outlined Status variable (Examples: Dynamite)
-* -New Map Screens. In short, bigger map but not in the same one - implement proper connectivity/transferability between them all.
-* 
-* 
-* Process:
-* Do Fixes from Portfolio 1 first. They should be self-explanatory, aside from the Move function being internally recursive.
-* For Move, have it keep a while loop in itself, and entering "stop" will exit the while loop and end movement. Each move should
-* still output the map, adjust air, and output correctly, just containing it to condense repeat moves.
-* 
-* 
-* Now, New Additions for Portfolio 2's Entry:
-* Air Bubbles are done already, we can skip that one.
-* Replacing Levers/Doors with Destructible Terrain requires to implement Status, and Using Items.
-* Will need a "Use" Function. This will output the names of all Items held, and entering an item's slot number (starting on 1)
-* will Use the item if it has a use, outputting an error message instead if it does not have a Use (aka, doesn't have Status == 1)
-* This will also require an adjustment of the Item Selling on the surface, allowing you to pick which items to sell, and entering "leave"
-* to resume Diving. Similar to Use, this will output the Item's Held list and allow you to enter slot numbers, but instead of "using"
-* you pick which to Sell.
-* (You will also likely need to either buff the Air/reduce Air usage, or implement the complicated theoretical Upgrade system)
-* 
-* As for Map Screens, The layout will likely be a Diamond Shape, as they're more vertical. The existing Map 1 should only have a connector on
-* the Bottom Left and Lower Right. Again, these will need to be made by hand. Connector Tiles should be next to eachother across Connecting Maps.
-* Use a "+" or "-" to determine Connecting areas. If you are on a Connector Tile, attempting to move off the map will instead transport the Sub Token
-* to the respective space on the Connecting Map. When leaving a Map, Set all the Connector Tiles again for that map.
-*   -Map 4 will be a hidden map, accessible by Destructible Terrain. A small pocket in Maps 2 and 3 will contain a higher-rarity Item, but also be
-* blocked by Destructible Terrain. This Map will be much narrower and refined, being an old ruin, with less random item spawns and more Treasure
-* Item spawns. The Map 4 Treasure Items will have a 10% chance to respawin instead of the normal 5%, due to the sheer depth risk involved.
-* 
-* Adjust Item Generation to work accross maps. Increase Items Held size, and reset all non-Treasure Item Spawns when reaching surface. Treasure
-* Items are the hidden pocket Items, and have set traits to the Items found there: Minimum Rarity, Status 0. They have a 5% chance to respawn when
-* reaching the Surface, but do NOT Despawn. As such, they will be marked with a unique Symbol instead of an "*".
-* 
-* Adjust Air useage minimum based on Current Map - this will be a new Int variable to track the current map the Sub is on. Deeper Maps drain Air
-* faster. This minimum should be equivalent to the respective Depth, possibly with a slightly higher base.
-* 
-* 
-* Lastly, once fully tested and ready, one final hurdle exists - Updating the Github and pushing the updated version of the repository to overwrite
-* the old one. This, you should just go in on monday to figure out, send an email once everything else is compelte to give the Prof. a head's up.
-* 
-* 
-* Notes During Production:
-* GOD DAMN is the new maps a PAIN.
-* I gotta make a new class, adjust everything to run through THAT instead, thus needing to move a lot of variables and key functions to it,
-* and then I need to re-organize and re-order the whole code to make sure it doesn't annihilate itself.
-* ...before I can even actually go make the new maps by hand.
-* F U C K.
-* Yea I cannot get this done in time. The other parts PALE in comparison to the level of "Fucked." this one integrates into the project.
-* ...I just hope Portfolio 3 doesn't require something as fucked as this is.
-* 
-*/
 
 int main()
 {
@@ -1741,11 +2274,17 @@ int main()
 	cout << "Welcome to Submarine Adventure." << endl;
 	cout << "Dive to find treasure, and return to the surface to cash it in. Aim for" << endl;
 	cout << "the highest score you can, but be careful to not deplete your air tank.\n" << endl;
-	cout << "Type 'Play' to begin, or anything else to close the game." << endl;
+	cout << "Type 'Play' to begin, 'Load' to attempt loading an existing Save, or anything else to close the game." << endl;
 	cout << "While running, type 'End' as your Action to close the game (for testing purposes)." << endl;
 	cin >> start;
 
-	if (start == "Play")
+	if (start == "Load")
+	{
+		b.LoadGame();
+		b.Board = b.Board1;
+		cin >> b.null;
+	}
+	if ((start == "Play") || (start == "Load"))
 	{
 		cout << "\033[2J\033[1;1H";
 		cout << "Rendering Game..." << endl;
