@@ -16,7 +16,7 @@ using namespace std;
 * - [Xbreakable terrainX] Replaced with: Shop System
 * - Saving and Loading Saves for the Game (File Streams)
 * 
-* Upgrades: (Done?)
+* Upgrades: (Done)
 * Occurs - Surface Layer
 * Can spend your Funds on Upgrades to the Submarine, such as Air Capacity, Air Useage, Radar Boost (View Distance), and Item Capacity.
 * Add new Variables to track current Upgrade level
@@ -26,7 +26,7 @@ using namespace std;
 * - For Item Capacity, implement a "iSize" variable to track the list size. When the size is increased, make a Temp Item List, copy
 *   each item to the Temp, then overwrite the old Item list with the Temp List to make it the new Item List.
 * 
-* Shop: (Done?)
+* Shop: (Done)
 * Occurs - Surface Layer
 * Can spend your Funds on Various Items to utilize while Exploring. When you reach the Surface, a few options from a list of options
 * will be randomly selected and displayed in the shop, with only one of each available at a time. When Bought, it should add the Item
@@ -36,7 +36,7 @@ using namespace std;
 * - O2 Tank. When Used, refills the Air as if you had gone into an Air Pocket
 * - Sonar. When Used, will inform you how many Treasure Tokens are on the current map
 * 
-* Saving: (Done?)
+* Saving: (Done)
 * (this one needs research as it requires FileStreams)
 * Your main tip you got was to implement this in a separate class.
 * If possible, Check for Loading a Save before the Game begins it's recursive calls.
